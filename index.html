@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radiology Department Management System</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f3460">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Radiology DMS">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js')
+        .then(reg => console.log('SW registered:', reg.scope))
+        .catch(err => console.log('SW error:', err));
+    });
+  }
+</script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background:#1a1a2e; color:#333; }
+
+  #titlebar { background:linear-gradient(135deg,#16213e,#0f3460); color:#fff; padding:10px 20px; display:flex; align-items:center; justify-content:space-between; user-select:none; }
+  #titlebar .logo { display:flex; align-items:center; gap:10px; }
+  #titlebar h1 { font-size:16px; font-weight:700; }
+  #titlebar .sub { font-size:11px; opacity:.7; }
+  #titlebar .btns { display:flex; gap:6px; }
+  #titlebar .btns div { width:14px; height:14px; border-radius:50%; cursor:pointer; }
+  .btn-red { background:#ff5f57; } .btn-yellow { background:#febc2e; } .btn-green { background:#28c840; }
+
+  #nav { background:#0f3460; display:flex; gap:4px; padding:6px 16px; border-bottom:2px solid #e94560; }
+  .nav-btn { background:transparent; border:1px solid rgba(255,255,255,.2); color:#ccc; padding:7px 18px; border-radius:6px 6px 0 0; cursor:pointer; font-size:13px; transition:all .2s; }
+  .nav-btn:hover { background:rgba(255,255,255,.1); color:#fff; }
+  .nav-btn.active { background:#e94560; color:#fff; border-color:#e94560; font-weight:600; }
+
+  #main { padding:16px; min-height:calc(100vh - 90px); }
+
+  .card { background:#fff; border-radius:10px; box-shadow:0 4px 15px rgba(0,0,0,.3); margin-bottom:16px; overflow:hidden; }
+  .card-header { background:linear-gradient(135deg,#0f3460,#16213e); color:#fff; padding:10px 16px; display:flex; align-items:center; gap:8px; }
+  .card-header h2 { font-size:14px; font-weight:700; }
+  .card-body { padding:16px; }
+
+  .form-row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
+  .form-group { display:flex; flex-direction:column; gap:4px; flex:1; min-width:120px; }
+  .form-group label { font-size:12px; font-weight:600; color:#555; }
+  .form-group input, .form-group select { border:1.5px solid #ddd; border-radius:6px; padding:7px 10px; font-size:13px; outline:none; transition:border .2s; width:100%; }
+  .form-group input:focus, .form-group select:focus { border-color:#0f3460; }
+  .form-group input[type=number] { text-align:center; }
+
+  /* Health Card input highlight */
+  .form-group.hc input { border-color:#27ae60; background:#f0fff4; }
+  .form-group.hc label { color:#27ae60; }
+
+  .film-badge { display:inline-block; background:#e8f4fd; color:#0f3460; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600; margin-left:8px; }
+
+  .btn { padding:9px 22px; border:none; border-radius:7px; cursor:pointer; font-size:13px; font-weight:600; transition:all .2s; display:inline-flex; align-items:center; gap:6px; }
+  .btn-primary { background:linear-gradient(135deg,#0f3460,#16213e); color:#fff; }
+  .btn-primary:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(15,52,96,.4); }
+  .btn-success { background:linear-gradient(135deg,#27ae60,#2ecc71); color:#fff; }
+  .btn-danger { background:linear-gradient(135deg,#e74c3c,#c0392b); color:#fff; }
+  .btn-warning { background:linear-gradient(135deg,#f39c12,#e67e22); color:#fff; }
+  .btn-row { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px; }
+
+  .input-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th { background:linear-gradient(135deg,#0f3460,#16213e); color:#fff; padding:9px 10px; text-align:center; white-space:nowrap; }
+  td { padding:8px 10px; border-bottom:1px solid #f0f0f0; text-align:center; white-space:nowrap; }
+  tr:nth-child(even) { background:#f8f9ff; }
+  tr:hover { background:#e8f0fe; }
+  .total-row { background:linear-gradient(135deg,#e8f4fd,#d5e8f8) !important; font-weight:700; color:#0f3460; }
+
+  .summary-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px; }
+  .summary-card { background:#fff; color:#111; border-radius:10px; padding:14px; text-align:center; border:1.5px solid #ddd; }
+  .summary-card .num { font-size:28px; font-weight:800; color:#111; }
+  .summary-card .lbl { font-size:11px; color:#333; margin-top:4px; }
+  .summary-card .icon { font-size:22px; margin-bottom:6px; }
+
+  .filter-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; background:#f8f9fa; padding:12px; border-radius:8px; }
+  .filter-bar label { font-size:13px; font-weight:600; color:#333; }
+  .filter-bar select, .filter-bar input { border:1.5px solid #ddd; border-radius:6px; padding:7px 12px; font-size:13px; outline:none; }
+
+  .shift-morning { color:#e67e22; font-weight:700; }
+  .shift-evening { color:#8e44ad; font-weight:700; }
+  .shift-night { color:#2980b9; font-weight:700; }
+
+  /* Health card column highlight in table */
+  .hc-col { background-color:#e8f8f0 !important; color:#1a7a45; font-weight:600; }
+  th.hc-col { background:#1a7a45 !important; color:#fff; }
+
+  /* Monthly report — no-color clean table */
+  .monthly-table { width:100%; border-collapse:collapse; font-size:12px; }
+  .monthly-table th { background:#f5f5f5 !important; color:#111 !important; padding:8px 8px; text-align:center; white-space:nowrap; border:1px solid #bbb; font-weight:700; }
+  .monthly-table td { padding:7px 8px; text-align:center; white-space:nowrap; border:1px solid #ddd; }
+  .monthly-table tr:nth-child(even) td { background:#fafafa; }
+  .monthly-table tr:hover td { background:#f0f0f0; }
+  .monthly-table .total-row td { background:#ebebeb !important; font-weight:700; color:#000; }
+
+  /* Section header row — dark band */
+  .monthly-table th.sec-header { background:#1a1a1a !important; color:#fff !important; font-size:12px; letter-spacing:.5px; }
+  .monthly-table th.shift-header { background:#1a1a1a !important; color:#fff !important; }
+
+  /* Thick RIGHT border on last column of each section */
+  .monthly-table .sec-end    { border-right:4px solid #000 !important; }
+  .monthly-table th.sec-end  { border-right:4px solid #000 !important; }
+
+  /* Health card col */
+  .monthly-table th.hc-col { background:#dff0d8 !important; color:#2d6a2d !important; }
+  .monthly-table td.hc-col { background:#eef7ea !important; color:#2d6a2d !important; font-weight:600; }
+
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(100px); background:#27ae60; color:#fff; padding:12px 28px; border-radius:30px; font-size:14px; font-weight:600; transition:transform .3s; z-index:9999; box-shadow:0 4px 20px rgba(0,0,0,.3); }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+  #toast.error { background:#e74c3c; }
+
+  #page-daily, #page-monthly, #page-records { display:none; }
+  #page-daily.active, #page-monthly.active, #page-records.active { display:block; }
+
+  /* ===== DEPARTMENT SELECTOR STYLES ===== */
+  .dept-selector { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .dept-btn { padding:8px 18px; border:2px solid #ddd; border-radius:20px; cursor:pointer; font-size:13px; font-weight:600; background:#fff; color:#555; transition:all .2s; }
+  .dept-btn:hover { border-color:#0f3460; color:#0f3460; }
+  .dept-btn.active { color:#fff; border-color:transparent; }
+  .dept-btn[data-dept="xray"].active  { background:linear-gradient(135deg,#0f3460,#16213e); }
+  .dept-btn[data-dept="ct"].active    { background:linear-gradient(135deg,#1a7a45,#27ae60); }
+  .dept-btn[data-dept="mri"].active   { background:linear-gradient(135deg,#e67e22,#d35400); }
+  .dept-btn[data-dept="us"].active    { background:linear-gradient(135deg,#6c3483,#9b59b6); }
+
+  /* ===== A4 PRINT STYLES ===== */
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    #titlebar, #nav, .btn-row, .filter-bar, .no-print { display:none !important; }
+    body { background:#fff !important; font-family: Arial, sans-serif; font-size:10px; }
+    #main { padding:0 !important; }
+    #page-daily, #page-records { display:none !important; }
+    #page-monthly { display:block !important; }
+    .card { box-shadow:none !important; border:1px solid #ccc; margin:0; border-radius:0; }
+    .card-header { background:#0f3460 !important; color:#fff !important; padding:8px 12px; }
+    .card-body { padding:8px; }
+
+    /* A4 Portrait page setup */
+    @page {
+      size: A4 portrait;
+      margin: 12mm 10mm 12mm 10mm;
+    }
+
+    /* Print header */
+    #print-header { display:block !important; text-align:center; margin-bottom:10px; border-bottom:2px solid #0f3460; padding-bottom:8px; }
+    #print-header h2 { font-size:16px; font-weight:800; color:#0f3460; }
+    #print-header p { font-size:11px; color:#555; margin-top:4px; }
+    #print-dept-label { font-size:14px; font-weight:800; margin-top:4px; }
+
+    /* Summary cards in print */
+    .summary-grid { display:grid !important; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
+    .summary-card { border:1px solid #999; border-radius:4px; padding:6px 4px; background:#fff !important; color:#111 !important; }
+    .summary-card .num { font-size:18px !important; color:#111 !important; }
+    .summary-card .lbl { font-size:9px !important; color:#333 !important; }
+    .summary-card .icon { font-size:14px !important; margin-bottom:2px; }
+
+    /* Table print */
+    .table-wrap { overflow:visible !important; }
+    table, .monthly-table { width:100%; font-size:9px; border-collapse:collapse; }
+    th { padding:6px 4px !important; font-size:9px !important; white-space:normal !important; background:#f0f0f0 !important; color:#111 !important; border:1px solid #999 !important; }
+    td { padding:5px 4px !important; font-size:9px !important; white-space:normal !important; border:1px solid #ccc !important; }
+    .monthly-table .total-row td { background:#eee !important; font-weight:700; }
+    .monthly-table th.sec-header { background:#222 !important; color:#fff !important; }
+    .monthly-table th.hc-col { background:#d4edda !important; color:#155724 !important; }
+    td.hc-col { background:#e8f8f0 !important; color:#1a7a45 !important; }
+    .dept-print-title { display:block !important; text-align:center; font-size:15px; font-weight:800; padding:6px; margin-bottom:8px; border-radius:4px; }
+
+    /* Print footer */
+    #print-footer { display:block !important; text-align:center; margin-top:8px; font-size:9px; color:#777; border-top:1px solid #ccc; padding-top:6px; }
+
+    /* Signature block print */
+    .sig-block { margin-top:30px !important; padding:0 10px !important; page-break-inside:avoid !important; }
+    .sig-block > div { width:200px !important; }
+    .sig-block > div > div:last-child { border-top:1.5px solid #000 !important; padding-top:5px !important; }
+    .sig-block > div > div > div { font-size:10px !important; color:#000 !important; }
+
+    /* Hide non-active department sections during print */
+    .dept-section { display:none !important; }
+    .dept-section.print-active { display:block !important; }
+  }
+  #print-header, #print-footer { display:none; }
+  .dept-print-title { display:none; }
+</style>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f3460">
+<script>
+if ('serviceWorker' in navigator) {
+ window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js'));
+}
+</script>
+
+</head>
+<body>
+
+<div id="titlebar">
+  <div class="logo">
+    <span>🏥</span>
+    <div>
+      <div style="font-size:15px;font-weight:800;">Radiology Department Management System</div>
+      <div class="sub">Daily Data Entry | Monthly Report | Records</div>
+    </div>
+  </div>
+  <div style="text-align:center;font-size:12px;opacity:.8;" id="datetime"></div>
+  <div class="btns">
+    <div class="btn-red"></div><div class="btn-yellow"></div><div class="btn-green"></div>
+  </div>
+</div>
+
+<div id="nav">
+  <button class="nav-btn active" onclick="showPage('daily')">📋 Daily Data Entry</button>
+  <button class="nav-btn" onclick="showPage('records')">📁 Records</button>
+  <button class="nav-btn" onclick="showPage('monthly')">📊 Monthly Report</button>
+</div>
+
+<div id="main">
+
+  <!-- DAILY ENTRY -->
+  <div id="page-daily" class="active">
+    <div class="card">
+      <div class="card-header"><span>📅</span><h2>Daily Data Entry Form</h2></div>
+      <div class="card-body">
+        <div class="form-row">
+          <div class="form-group" style="max-width:180px;">
+            <label>📅 Date</label>
+            <input type="date" id="entry-date">
+          </div>
+          <div class="form-group" style="max-width:200px;">
+            <label>👨‍⚕️ Shift</label>
+            <select id="entry-shift">
+              <option value="morning">🌅 Morning Shift</option>
+              <option value="evening">🌆 Evening Shift</option>
+              <option value="night">🌙 Night Shift</option>
+            </select>
+          </div>
+          <div class="form-group" style="max-width:220px;">
+            <label>👤 Incharge / Technician</label>
+            <input type="text" id="entry-tech" placeholder="Enter Name">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- X-Ray -->
+    <div class="card">
+      <div class="card-header"><span>🩻</span><h2>X-Ray <span class="film-badge">Film: 8×10 & 10×12</span></h2></div>
+      <div class="card-body">
+        <div class="input-grid">
+          <div class="form-group"><label>🏥 OPD Patients</label><input type="number" id="xr-opd" min="0" value="0"></div>
+          <div class="form-group"><label>🚨 A&E Patients</label><input type="number" id="xr-ae" min="0" value="0"></div>
+          <div class="form-group"><label>🛏️ IPD Patients</label><input type="number" id="xr-ipd" min="0" value="0"></div>
+          <div class="form-group" style="border:1.5px solid #e67e22;border-radius:8px;padding:4px 8px;background:#fff8f0;"><label style="color:#e67e22;">📋 CE Studies</label><input type="number" id="xr-ce" min="0" value="0"></div>
+          <div class="form-group hc"><label>💳 Health Card Patients</label><input type="number" id="xr-hc" min="0" value="0"></div>
+          <div class="form-group"><label>🖼️ Film Used (8×10)</label><input type="number" id="xr-film-8x10" min="0" value="0"></div>
+          <div class="form-group"><label>🖼️ Film Used (10×12)</label><input type="number" id="xr-film" min="0" value="0"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CT Scan -->
+    <div class="card">
+      <div class="card-header"><span>🔬</span><h2>CT Scan <span class="film-badge">Film: 14×17</span></h2></div>
+      <div class="card-body">
+        <div class="input-grid">
+          <div class="form-group"><label>🏥 OPD Patients</label><input type="number" id="ct-opd" min="0" value="0"></div>
+          <div class="form-group"><label>🚨 A&E Patients</label><input type="number" id="ct-ae" min="0" value="0"></div>
+          <div class="form-group"><label>🛏️ IPD Patients</label><input type="number" id="ct-ipd" min="0" value="0"></div>
+          <div class="form-group hc"><label>💳 Health Card Patients</label><input type="number" id="ct-hc" min="0" value="0"></div>
+          <div class="form-group"><label>🖼️ Film Used (14×17)</label><input type="number" id="ct-film" min="0" value="0"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MRI -->
+    <div class="card">
+      <div class="card-header"><span>🧲</span><h2>MRI <span class="film-badge">Film: 14×17</span></h2></div>
+      <div class="card-body">
+        <div class="input-grid">
+          <div class="form-group"><label>🏥 OPD Patients</label><input type="number" id="mri-opd" min="0" value="0"></div>
+          <div class="form-group"><label>🚨 A&E Patients</label><input type="number" id="mri-ae" min="0" value="0"></div>
+          <div class="form-group"><label>🛏️ IPD Patients</label><input type="number" id="mri-ipd" min="0" value="0"></div>
+          <div class="form-group hc"><label>💳 Health Card Patients</label><input type="number" id="mri-hc" min="0" value="0"></div>
+          <div class="form-group"><label>🖼️ Film Used (14×17)</label><input type="number" id="mri-film" min="0" value="0"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ultrasound -->
+    <div class="card">
+      <div class="card-header"><span>📡</span><h2>Ultrasound</h2></div>
+      <div class="card-body">
+        <div class="input-grid">
+          <div class="form-group"><label>🏥 OPD Patients</label><input type="number" id="us-opd" min="0" value="0"></div>
+          <div class="form-group"><label>🚨 A&E Patients</label><input type="number" id="us-ae" min="0" value="0"></div>
+          <div class="form-group"><label>🛏️ IPD Patients</label><input type="number" id="us-ipd" min="0" value="0"></div>
+          <div class="form-group hc"><label>💳 Health Card Patients</label><input type="number" id="us-hc" min="0" value="0"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-danger" onclick="clearForm()">🗑️ Clear Form</button>
+      <button class="btn btn-primary" onclick="saveEntry()">💾 Save Entry</button>
+    </div>
+  </div>
+
+  <!-- RECORDS -->
+  <div id="page-records">
+    <div class="card">
+      <div class="card-header"><span>📁</span><h2>All Records</h2></div>
+      <div class="card-body">
+        <div class="filter-bar">
+          <label>Date From:</label>
+          <input type="date" id="rec-from">
+          <label>Date To:</label>
+          <input type="date" id="rec-to">
+          <label>Shift:</label>
+          <select id="rec-shift">
+            <option value="">All Shifts</option>
+            <option value="morning">Morning</option>
+            <option value="evening">Evening</option>
+            <option value="night">Night</option>
+          </select>
+          <button class="btn btn-primary" onclick="loadRecords()">🔍 Search</button>
+          <button class="btn btn-warning" onclick="window.print()">🖨️ Print</button>
+        </div>
+        <div class="table-wrap">
+          <table id="records-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Date</th><th>Shift</th><th>Technician</th>
+                <th>XR-OPD</th><th>XR-A&E</th><th>XR-IPD</th><th style="background:#e67e22;">XR-CE</th><th class="hc-col">XR-HC</th><th>XR-Film</th>
+                <th>CT-OPD</th><th>CT-A&E</th><th>CT-IPD</th><th class="hc-col">CT-HC</th><th>CT-Film</th>
+                <th>MRI-OPD</th><th>MRI-A&E</th><th>MRI-IPD</th><th class="hc-col">MRI-HC</th><th>MRI-Film</th>
+                <th>US-OPD</th><th>US-A&E</th><th>US-IPD</th><th class="hc-col">US-HC</th>
+                <th>Total</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="records-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MONTHLY REPORT -->
+  <div id="page-monthly">
+
+    <!-- Print-only header -->
+    <div id="print-header">
+      <h2>🏥 Radiology Department — Monthly Report</h2>
+      <p id="print-month-label"></p>
+      <p id="print-dept-label"></p>
+    </div>
+
+    <div class="card no-print">
+      <div class="card-header"><span>📊</span><h2>Monthly Report</h2></div>
+      <div class="card-body">
+        <!-- Report Mode Toggle -->
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+          <button id="mode-month-btn" onclick="setReportMode('month')" style="padding:8px 20px;border-radius:20px;border:2px solid #0f3460;background:#0f3460;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">&#128197; Full Month</button>
+          <button id="mode-range-btn" onclick="setReportMode('range')" style="padding:8px 20px;border-radius:20px;border:2px solid #0f3460;background:#fff;color:#0f3460;font-size:13px;font-weight:700;cursor:pointer;">&#128198; Custom Date Range</button>
+        </div>
+        <!-- Month Mode -->
+        <div id="filter-month-mode" class="filter-bar" style="margin-bottom:0;">
+          <label>&#128197; Select Month:</label>
+          <input type="month" id="month-select">
+          <button class="btn btn-primary" onclick="generateMonthly()">&#128202; Generate Report</button>
+        </div>
+        <!-- Date Range Mode -->
+        <div id="filter-range-mode" class="filter-bar" style="display:none;margin-bottom:0;">
+          <label>&#128197; From:</label>
+          <input type="date" id="range-from">
+          <label>&#128197; To:</label>
+          <input type="date" id="range-to">
+          <button class="btn btn-primary" onclick="generateMonthly()">&#128202; Generate Report</button>
+        </div>
+        <div style="margin-top:12px;">
+          <label style="font-size:13px;font-weight:700;color:#333;display:block;margin-bottom:8px;">🏥 Department کا انتخاب کریں (پرنٹ کے لیے):</label>
+          <div class="dept-selector">
+            <button class="dept-btn active" data-dept="xray" onclick="selectDept('xray')">🩻 X-Ray</button>
+            <button class="dept-btn" data-dept="ct" onclick="selectDept('ct')">🔬 CT Scan</button>
+            <button class="dept-btn" data-dept="mri" onclick="selectDept('mri')">🧲 MRI</button>
+            <button class="dept-btn" data-dept="us" onclick="selectDept('us')">📡 Ultrasound</button>
+          </div>
+          <div style="margin-top:10px;">
+            <button class="btn btn-warning" onclick="printMonthly()">🖨️ منتخب Department کی A4 Portrait رپورٹ پرنٹ کریں</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="monthly-content"></div>
+
+    <!-- Print-only footer -->
+    <div id="print-footer">
+      <p>Generated on: <span id="print-date"></span> &nbsp;|&nbsp; Radiology Department Management System</p>
+    </div>
+
+  </div>
+
+</div>
+
+<div id="toast">✅ Entry saved successfully!</div>
+
+<script>
+let records = JSON.parse(localStorage.getItem('radiology_records') || '[]');
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('datetime').innerHTML =
+    now.toLocaleDateString('en-GB') + '<br>' + now.toLocaleTimeString('en-GB');
+}
+setInterval(updateClock, 1000); updateClock();
+
+document.getElementById('entry-date').value = new Date().toISOString().split('T')[0];
+const nm = new Date();
+document.getElementById('month-select').value = nm.getFullYear()+'-'+String(nm.getMonth()+1).padStart(2,'0');
+// Initialize date range to current month
+const rangeY = nm.getFullYear(), rangeM = nm.getMonth();
+const firstDay = new Date(rangeY, rangeM, 1).toISOString().split('T')[0];
+const lastDay  = new Date(rangeY, rangeM+1, 0).toISOString().split('T')[0];
+document.getElementById('range-from').value = firstDay;
+document.getElementById('range-to').value   = lastDay;
+
+function showPage(p) {
+  ['daily','records','monthly'].forEach(x => document.getElementById('page-'+x).classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach((b,i) => b.classList.toggle('active', ['daily','records','monthly'][i]===p));
+  if(p==='records') loadRecords();
+  if(p==='monthly') generateMonthly();
+}
+
+function saveEntry() {
+  const date = document.getElementById('entry-date').value;
+  const shift = document.getElementById('entry-shift').value;
+  if(!date) { showToast('Please enter a date!','error'); return; }
+  const entry = {
+    id: Date.now(), date, shift,
+    tech: document.getElementById('entry-tech').value || '-',
+    xr:  { opd:+v('xr-opd'),  ae:+v('xr-ae'),  ipd:+v('xr-ipd'),  hc:+v('xr-hc'),  ce:+v('xr-ce'), film8x10:+v('xr-film-8x10'), film:+v('xr-film') },
+    ct:  { opd:+v('ct-opd'),  ae:+v('ct-ae'),  ipd:+v('ct-ipd'),  hc:+v('ct-hc'),  film:+v('ct-film') },
+    mri: { opd:+v('mri-opd'), ae:+v('mri-ae'), ipd:+v('mri-ipd'), hc:+v('mri-hc'), film:+v('mri-film') },
+    us:  { opd:+v('us-opd'),  ae:+v('us-ae'),  ipd:+v('us-ipd'),  hc:+v('us-hc') }
+  };
+  entry.total = entry.xr.opd+entry.xr.ae+entry.xr.ipd+entry.xr.hc+entry.xr.ce +
+                entry.ct.opd+entry.ct.ae+entry.ct.ipd+entry.ct.hc +
+                entry.mri.opd+entry.mri.ae+entry.mri.ipd+entry.mri.hc +
+                entry.us.opd+entry.us.ae+entry.us.ipd+entry.us.hc;
+  records.push(entry);
+  localStorage.setItem('radiology_records', JSON.stringify(records));
+  showToast('✅ Entry saved successfully!');
+  clearForm();
+}
+
+function v(id) { return document.getElementById(id).value || 0; }
+
+function clearForm() {
+  ['xr-opd','xr-ae','xr-ipd','xr-hc','xr-ce','xr-film-8x10','xr-film',
+   'ct-opd','ct-ae','ct-ipd','ct-hc','ct-film',
+   'mri-opd','mri-ae','mri-ipd','mri-hc','mri-film',
+   'us-opd','us-ae','us-ipd','us-hc'].forEach(id => {
+    document.getElementById(id).value = 0;
+  });
+  document.getElementById('entry-tech').value = '';
+}
+
+function loadRecords() {
+  const from  = document.getElementById('rec-from').value;
+  const to    = document.getElementById('rec-to').value;
+  const shift = document.getElementById('rec-shift').value;
+  let filtered = records.filter(r => {
+    if(from && r.date < from) return false;
+    if(to   && r.date > to)   return false;
+    if(shift && r.shift !== shift) return false;
+    return true;
+  }).sort((a,b) => b.date.localeCompare(a.date));
+
+  const shiftLabel = {morning:'🌅 Morning', evening:'🌆 Evening', night:'🌙 Night'};
+  const tbody = document.getElementById('records-tbody');
+  if(!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="26" style="text-align:center;padding:20px;color:#999;">No records found</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map((r,i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${r.date}</td>
+      <td><span class="shift-${r.shift}">${shiftLabel[r.shift]}</span></td>
+      <td>${r.tech}</td>
+      <td>${r.xr.opd}</td><td>${r.xr.ae}</td><td>${r.xr.ipd}</td><td style="background:#fff3e0;color:#e67e22;font-weight:600;">${r.xr.ce||0}</td><td class="hc-col">${r.xr.hc||0}</td><td>${r.xr.film}</td>
+      <td>${r.ct.opd}</td><td>${r.ct.ae}</td><td>${r.ct.ipd}</td><td class="hc-col">${r.ct.hc||0}</td><td>${r.ct.film}</td>
+      <td>${r.mri.opd}</td><td>${r.mri.ae}</td><td>${r.mri.ipd}</td><td class="hc-col">${r.mri.hc||0}</td><td>${r.mri.film}</td>
+      <td>${r.us.opd}</td><td>${r.us.ae}</td><td>${r.us.ipd}</td><td class="hc-col">${r.us.hc||0}</td>
+      <td><strong>${r.total}</strong></td>
+      <td>
+        <button class="btn" style="padding:4px 10px;font-size:11px;background:#f39c12;color:#fff;margin-right:4px;" onclick="openEditModal(${r.id})">✏️ Edit</button>
+        <button class="btn btn-danger" style="padding:4px 10px;font-size:11px;" onclick="deleteRecord(${r.id})">🗑️ Delete</button>
+      </td>
+    </tr>`).join('');
+}
+
+function deleteRecord(id) {
+  if(!confirm('Are you sure you want to delete this record?')) return;
+  records = records.filter(r => r.id !== id);
+  localStorage.setItem('radiology_records', JSON.stringify(records));
+  loadRecords();
+  showToast('Record deleted','error');
+}
+
+function openEditModal(id) {
+  const r = records.find(r => r.id === id);
+  if(!r) return;
+  document.getElementById('edit-id').value = id;
+  document.getElementById('edit-date').value = r.date;
+  document.getElementById('edit-shift').value = r.shift;
+  document.getElementById('edit-tech').value = r.tech;
+  // X-Ray
+  document.getElementById('edit-xr-opd').value = r.xr.opd;
+  document.getElementById('edit-xr-ae').value = r.xr.ae;
+  document.getElementById('edit-xr-ipd').value = r.xr.ipd;
+  document.getElementById('edit-xr-ce').value = r.xr.ce||0;
+  document.getElementById('edit-xr-hc').value = r.xr.hc||0;
+  document.getElementById('edit-xr-film8x10').value = r.xr.film8x10||0;
+  document.getElementById('edit-xr-film').value = r.xr.film;
+  // CT
+  document.getElementById('edit-ct-opd').value = r.ct.opd;
+  document.getElementById('edit-ct-ae').value = r.ct.ae;
+  document.getElementById('edit-ct-ipd').value = r.ct.ipd;
+  document.getElementById('edit-ct-hc').value = r.ct.hc||0;
+  document.getElementById('edit-ct-film').value = r.ct.film;
+  // MRI
+  document.getElementById('edit-mri-opd').value = r.mri.opd;
+  document.getElementById('edit-mri-ae').value = r.mri.ae;
+  document.getElementById('edit-mri-ipd').value = r.mri.ipd;
+  document.getElementById('edit-mri-hc').value = r.mri.hc||0;
+  document.getElementById('edit-mri-film').value = r.mri.film;
+  // US
+  document.getElementById('edit-us-opd').value = r.us.opd;
+  document.getElementById('edit-us-ae').value = r.us.ae;
+  document.getElementById('edit-us-ipd').value = r.us.ipd;
+  document.getElementById('edit-us-hc').value = r.us.hc||0;
+  document.getElementById('edit-modal').style.display = 'flex';
+}
+
+function closeEditModal() {
+  document.getElementById('edit-modal').style.display = 'none';
+}
+
+function saveEdit() {
+  const id = +document.getElementById('edit-id').value;
+  const idx = records.findIndex(r => r.id === id);
+  if(idx === -1) return;
+  const ev = id => document.getElementById(id).value;
+  const en = id => +document.getElementById(id).value || 0;
+  const xr  = { opd:en('edit-xr-opd'), ae:en('edit-xr-ae'), ipd:en('edit-xr-ipd'), ce:en('edit-xr-ce'), hc:en('edit-xr-hc'), film8x10:en('edit-xr-film8x10'), film:en('edit-xr-film') };
+  const ct  = { opd:en('edit-ct-opd'), ae:en('edit-ct-ae'), ipd:en('edit-ct-ipd'), hc:en('edit-ct-hc'), film:en('edit-ct-film') };
+  const mri = { opd:en('edit-mri-opd'), ae:en('edit-mri-ae'), ipd:en('edit-mri-ipd'), hc:en('edit-mri-hc'), film:en('edit-mri-film') };
+  const us  = { opd:en('edit-us-opd'), ae:en('edit-us-ae'), ipd:en('edit-us-ipd'), hc:en('edit-us-hc') };
+  const total = xr.opd+xr.ae+xr.ipd+xr.ce + ct.opd+ct.ae+ct.ipd + mri.opd+mri.ae+mri.ipd + us.opd+us.ae+us.ipd;
+  records[idx] = { ...records[idx], date:ev('edit-date'), shift:ev('edit-shift'), tech:ev('edit-tech'), xr, ct, mri, us, total };
+  localStorage.setItem('radiology_records', JSON.stringify(records));
+  closeEditModal();
+  loadRecords();
+  showToast('Record updated successfully ✅','success');
+}
+
+let activeDept = 'xray';
+
+function selectDept(dept) {
+  activeDept = dept;
+  document.querySelectorAll('.dept-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-dept') === dept);
+  });
+}
+
+let reportMode = 'month';
+
+function setReportMode(mode) {
+  reportMode = mode;
+  document.getElementById('filter-month-mode').style.display = mode === 'month' ? 'flex' : 'none';
+  document.getElementById('filter-range-mode').style.display = mode === 'range' ? 'flex' : 'none';
+  document.getElementById('mode-month-btn').style.background = mode === 'month' ? '#0f3460' : '#fff';
+  document.getElementById('mode-month-btn').style.color = mode === 'month' ? '#fff' : '#0f3460';
+  document.getElementById('mode-range-btn').style.background = mode === 'range' ? '#0f3460' : '#fff';
+  document.getElementById('mode-range-btn').style.color = mode === 'range' ? '#fff' : '#0f3460';
+}
+
+function generateMonthly() {
+  const monthNames = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
+  let filtered, reportLabel;
+
+  if(reportMode === 'range') {
+    const fromVal = document.getElementById('range-from').value;
+    const toVal   = document.getElementById('range-to').value;
+    if(!fromVal || !toVal) { showToast('Please select both From and To dates!','error'); return; }
+    if(fromVal > toVal)    { showToast('From date must be before To date!','error'); return; }
+    filtered = records.filter(r => r.date >= fromVal && r.date <= toVal);
+    reportLabel = 'Date Range: ' + fromVal + ' to ' + toVal;
+  } else {
+    const monthVal = document.getElementById('month-select').value;
+    if(!monthVal) return;
+    const [yr, mo] = monthVal.split('-');
+    filtered = records.filter(r => r.date.startsWith(monthVal));
+    reportLabel = 'Month: ' + monthNames[+mo] + ' ' + yr;
+  }
+  const shifts = ['morning','evening','night'];
+  const shiftLabel = {morning:'🌅 Morning Shift', evening:'🌆 Evening Shift', night:'🌙 Night Shift'};
+
+  function sumShift(shift) {
+    const d = filtered.filter(r => r.shift === shift);
+    return {
+      xrOpd:   d.reduce((s,r)=>s+r.xr.opd,0),
+      xrAe:    d.reduce((s,r)=>s+r.xr.ae,0),
+      xrIpd:   d.reduce((s,r)=>s+r.xr.ipd,0),
+      xrHc:    d.reduce((s,r)=>s+(r.xr.hc||0),0),
+      xrCe:    d.reduce((s,r)=>s+(r.xr.ce||0),0),
+      xrFilm8x10: d.reduce((s,r)=>s+(r.xr.film8x10||0),0),
+      xrFilm:  d.reduce((s,r)=>s+r.xr.film,0),
+      ctOpd:   d.reduce((s,r)=>s+r.ct.opd,0),
+      ctAe:    d.reduce((s,r)=>s+r.ct.ae,0),
+      ctIpd:   d.reduce((s,r)=>s+r.ct.ipd,0),
+      ctHc:    d.reduce((s,r)=>s+(r.ct.hc||0),0),
+      ctFilm:  d.reduce((s,r)=>s+r.ct.film,0),
+      mriOpd:  d.reduce((s,r)=>s+r.mri.opd,0),
+      mriAe:   d.reduce((s,r)=>s+r.mri.ae,0),
+      mriIpd:  d.reduce((s,r)=>s+r.mri.ipd,0),
+      mriHc:   d.reduce((s,r)=>s+(r.mri.hc||0),0),
+      mriFilm: d.reduce((s,r)=>s+r.mri.film,0),
+      usOpd:   d.reduce((s,r)=>s+r.us.opd,0),
+      usAe:    d.reduce((s,r)=>s+r.us.ae,0),
+      usIpd:   d.reduce((s,r)=>s+r.us.ipd,0),
+      usHc:    d.reduce((s,r)=>s+(r.us.hc||0),0),
+      total:   d.reduce((s,r)=>s+r.total,0)
+    };
+  }
+
+  const data = {}; shifts.forEach(s => data[s] = sumShift(s));
+
+  const gt = {};
+  ['xrOpd','xrAe','xrIpd','xrHc','xrCe','xrFilm8x10','xrFilm',
+   'ctOpd','ctAe','ctIpd','ctHc','ctFilm',
+   'mriOpd','mriAe','mriIpd','mriHc','mriFilm',
+   'usOpd','usAe','usIpd','usHc','total'].forEach(k => {
+    gt[k] = shifts.reduce((s,sh)=>s+data[sh][k],0);
+  });
+
+  const totalXR  = gt.xrOpd+gt.xrAe+gt.xrIpd+gt.xrCe;
+  const totalCT  = gt.ctOpd+gt.ctAe+gt.ctIpd;
+  const totalMRI = gt.mriOpd+gt.mriAe+gt.mriIpd;
+  const totalUS  = gt.usOpd+gt.usAe+gt.usIpd;
+  const totalHC  = gt.xrHc+gt.ctHc+gt.mriHc+gt.usHc;
+
+  document.getElementById('print-month-label').textContent = reportLabel;
+  document.getElementById('print-date').textContent = new Date().toLocaleDateString('en-GB');
+
+  // Signature block (shared)
+  const sigBlock = `
+    <div class="sig-block" style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:60px; padding:0 20px; page-break-inside:avoid;">
+      <div style="text-align:center; width:220px;">
+        <div style="height:50px;"></div>
+        <div style="border-top:2px solid #0f3460; padding-top:6px;">
+          <div style="font-weight:700; font-size:13px; color:#0f3460;">Focal Person Radiology</div>
+          <div style="font-size:11px; color:#555; margin-top:2px;">Name &amp; Signature</div>
+        </div>
+      </div>
+      <div style="text-align:center; width:220px;">
+        <div style="height:50px;"></div>
+        <div style="border-top:2px solid #0f3460; padding-top:6px;">
+          <div style="font-weight:700; font-size:13px; color:#0f3460;">HOD Radiology</div>
+          <div style="font-size:11px; color:#555; margin-top:2px;">Name &amp; Signature</div>
+        </div>
+      </div>
+    </div>`;
+
+  // ===== X-RAY SECTION =====
+  function xrayRow(sh) {
+    const d = data[sh];
+    const xrT = d.xrOpd+d.xrAe+d.xrIpd+d.xrCe;
+    const xrRegFilm = d.xrFilm8x10+d.xrFilm;
+    const xrCalib = Math.floor(xrRegFilm / 100);
+    const xrTotalFilm = xrRegFilm + xrCalib;
+    return `<tr>
+      <td><strong>${shiftLabel[sh]}</strong></td>
+      <td>${d.xrOpd}</td><td>${d.xrAe}</td><td>${d.xrIpd}</td>
+      <td style="background:#fff3e0;color:#e67e22;font-weight:600;">${d.xrCe}</td>
+      <td class="hc-col">${d.xrHc}</td><td><strong>${xrT}</strong></td>
+      <td>${d.xrFilm8x10}</td><td>${d.xrFilm}</td>
+      <td style="background:#fef3c7;color:#92400e;font-weight:600;">${xrCalib}</td>
+      <td><strong>${xrTotalFilm}</strong></td>
+    </tr>`;
+  }
+  const xraySection = `
+    <div class="dept-section" id="dept-xray">
+      <div class="dept-print-title" style="background:#0f3460;color:#fff;">🩻 X-Ray Department — Monthly Report</div>
+      <div class="table-wrap">
+        <table class="monthly-table">
+          <thead>
+            <tr>
+              <th rowspan="2" class="shift-header">Shift</th>
+              <th colspan="11" class="sec-header">🩻 X-Ray</th>
+            </tr>
+            <tr>
+              <th>OPD</th><th>A&amp;E</th><th>IPD</th>
+              <th style="background:#e67e22!important;color:#fff!important;">CE 📋</th>
+              <th class="hc-col">HC 💳</th><th>Total</th>
+              <th>8×10</th><th>10×12</th>
+              <th style="background:#92400e!important;color:#fff!important;">🎞️ Calib.</th>
+              <th>Total Film</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${xrayRow('morning')}${xrayRow('evening')}${xrayRow('night')}
+            <tr class="total-row">
+              <td><strong>🏆 Grand Total</strong></td>
+              <td>${gt.xrOpd}</td><td>${gt.xrAe}</td><td>${gt.xrIpd}</td>
+              <td style="background:#fff3e0;color:#e67e22;font-weight:700;">${gt.xrCe}</td>
+              <td class="hc-col">${gt.xrHc}</td><td><strong>${totalXR}</strong></td>
+              <td>${gt.xrFilm8x10}</td><td>${gt.xrFilm}</td>
+              <td style="background:#fef3c7;color:#92400e;font-weight:700;">${Math.floor((gt.xrFilm8x10+gt.xrFilm)/100)}</td>
+              <td><strong>${gt.xrFilm8x10+gt.xrFilm+Math.floor((gt.xrFilm8x10+gt.xrFilm)/100)}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      ${sigBlock}
+    </div>`;
+
+  // ===== CT SCAN SECTION =====
+  function ctRow(sh) {
+    const d = data[sh];
+    const ctT = d.ctOpd+d.ctAe+d.ctIpd;
+    const ctCalib = Math.floor(d.ctFilm / 100);
+    const ctTotalFilm = d.ctFilm + ctCalib;
+    return `<tr>
+      <td><strong>${shiftLabel[sh]}</strong></td>
+      <td>${d.ctOpd}</td><td>${d.ctAe}</td><td>${d.ctIpd}</td>
+      <td class="hc-col">${d.ctHc}</td><td><strong>${ctT}</strong></td>
+      <td>${d.ctFilm}</td>
+      <td style="background:#fef3c7;color:#92400e;font-weight:600;">${ctCalib}</td>
+      <td><strong>${ctTotalFilm}</strong></td>
+    </tr>`;
+  }
+  const ctSection = `
+    <div class="dept-section" id="dept-ct">
+      <div class="dept-print-title" style="background:#1a7a45;color:#fff;">🔬 CT Scan Department — Monthly Report</div>
+      <div class="table-wrap">
+        <table class="monthly-table">
+          <thead>
+            <tr>
+              <th rowspan="2" class="shift-header">Shift</th>
+              <th colspan="8" class="sec-header">🔬 CT Scan</th>
+            </tr>
+            <tr>
+              <th>OPD</th><th>A&amp;E</th><th>IPD</th>
+              <th class="hc-col">HC 💳</th><th>Total</th>
+              <th>Film 14×17</th>
+              <th style="background:#92400e!important;color:#fff!important;">🎞️ Calib.</th>
+              <th>Total Film</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ctRow('morning')}${ctRow('evening')}${ctRow('night')}
+            <tr class="total-row">
+              <td><strong>🏆 Grand Total</strong></td>
+              <td>${gt.ctOpd}</td><td>${gt.ctAe}</td><td>${gt.ctIpd}</td>
+              <td class="hc-col">${gt.ctHc}</td><td><strong>${totalCT}</strong></td>
+              <td>${gt.ctFilm}</td>
+              <td style="background:#fef3c7;color:#92400e;font-weight:700;">${Math.floor(gt.ctFilm/100)}</td>
+              <td><strong>${gt.ctFilm+Math.floor(gt.ctFilm/100)}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      ${sigBlock}
+    </div>`;
+
+  // ===== MRI SECTION =====
+  function mriRow(sh) {
+    const d = data[sh];
+    const mriT = d.mriOpd+d.mriAe+d.mriIpd;
+    const mriCalib = Math.floor(d.mriFilm / 100);
+    const mriTotalFilm = d.mriFilm + mriCalib;
+    return `<tr>
+      <td><strong>${shiftLabel[sh]}</strong></td>
+      <td>${d.mriOpd}</td><td>${d.mriAe}</td><td>${d.mriIpd}</td>
+      <td class="hc-col">${d.mriHc}</td><td><strong>${mriT}</strong></td>
+      <td>${d.mriFilm}</td>
+      <td style="background:#fef3c7;color:#92400e;font-weight:600;">${mriCalib}</td>
+      <td><strong>${mriTotalFilm}</strong></td>
+    </tr>`;
+  }
+  const mriSection = `
+    <div class="dept-section" id="dept-mri">
+      <div class="dept-print-title" style="background:#e67e22;color:#fff;">🧲 MRI Department — Monthly Report</div>
+      <div class="table-wrap">
+        <table class="monthly-table">
+          <thead>
+            <tr>
+              <th rowspan="2" class="shift-header">Shift</th>
+              <th colspan="8" class="sec-header">🧲 MRI</th>
+            </tr>
+            <tr>
+              <th>OPD</th><th>A&amp;E</th><th>IPD</th>
+              <th class="hc-col">HC 💳</th><th>Total</th>
+              <th>Film 14×17</th>
+              <th style="background:#92400e!important;color:#fff!important;">🎞️ Calib.</th>
+              <th>Total Film</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${mriRow('morning')}${mriRow('evening')}${mriRow('night')}
+            <tr class="total-row">
+              <td><strong>🏆 Grand Total</strong></td>
+              <td>${gt.mriOpd}</td><td>${gt.mriAe}</td><td>${gt.mriIpd}</td>
+              <td class="hc-col">${gt.mriHc}</td><td><strong>${totalMRI}</strong></td>
+              <td>${gt.mriFilm}</td>
+              <td style="background:#fef3c7;color:#92400e;font-weight:700;">${Math.floor(gt.mriFilm/100)}</td>
+              <td><strong>${gt.mriFilm+Math.floor(gt.mriFilm/100)}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      ${sigBlock}
+    </div>`;
+
+  // ===== ULTRASOUND SECTION =====
+  function usRow(sh) {
+    const d = data[sh];
+    const usT = d.usOpd+d.usAe+d.usIpd;
+    return `<tr>
+      <td><strong>${shiftLabel[sh]}</strong></td>
+      <td>${d.usOpd}</td><td>${d.usAe}</td><td>${d.usIpd}</td>
+      <td class="hc-col">${d.usHc}</td><td><strong>${usT}</strong></td>
+    </tr>`;
+  }
+  const usSection = `
+    <div class="dept-section" id="dept-us">
+      <div class="dept-print-title" style="background:#6c3483;color:#fff;">📡 Ultrasound Department — Monthly Report</div>
+      <div class="table-wrap">
+        <table class="monthly-table">
+          <thead>
+            <tr>
+              <th rowspan="2" class="shift-header">Shift</th>
+              <th colspan="5" class="sec-header">📡 Ultrasound</th>
+            </tr>
+            <tr>
+              <th>OPD</th><th>A&amp;E</th><th>IPD</th>
+              <th class="hc-col">HC 💳</th><th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${usRow('morning')}${usRow('evening')}${usRow('night')}
+            <tr class="total-row">
+              <td><strong>🏆 Grand Total</strong></td>
+              <td>${gt.usOpd}</td><td>${gt.usAe}</td><td>${gt.usIpd}</td>
+              <td class="hc-col">${gt.usHc}</td><td><strong>${totalUS}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      ${sigBlock}
+    </div>`;
+
+  document.getElementById('monthly-content').innerHTML = xraySection + ctSection + mriSection + usSection;
+
+  // Show the currently active department
+  updateDeptVisibility();
+}
+
+function updateDeptVisibility() {
+  document.querySelectorAll('.dept-section').forEach(s => s.style.display = 'none');
+  const active = document.getElementById('dept-' + activeDept);
+  if(active) active.style.display = 'block';
+}
+
+function printMonthly() {
+  const monthVal = document.getElementById('month-select').value;
+  if(!monthVal) { showToast('Please select a month first!','error'); return; }
+  generateMonthly();
+
+  // Set print-active class for correct section
+  document.querySelectorAll('.dept-section').forEach(s => s.classList.remove('print-active'));
+  const activeSection = document.getElementById('dept-' + activeDept);
+  if(activeSection) activeSection.classList.add('print-active');
+
+  // Set department label in print header
+  const deptNames = {xray:'🩻 X-Ray Department', ct:'🔬 CT Scan Department', mri:'🧲 MRI Department', us:'📡 Ultrasound Department'};
+  document.getElementById('print-dept-label').textContent = deptNames[activeDept] || '';
+
+  setTimeout(() => window.print(), 300);
+}
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = type==='error' ? 'error show' : 'show';
+  setTimeout(() => t.className = type==='error' ? 'error' : '', 3000);
+}
+</script>
+
+<!-- EDIT MODAL -->
+<div id="edit-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.55);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:12px;width:100%;max-width:700px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,0.3);">
+    <div style="background:#0f3460;color:#fff;padding:16px 20px;border-radius:12px 12px 0 0;display:flex;justify-content:space-between;align-items:center;">
+      <h3 style="margin:0;font-size:16px;">✏️ Edit Record</h3>
+      <button onclick="closeEditModal()" style="background:none;border:none;color:#fff;font-size:22px;cursor:pointer;line-height:1;">×</button>
+    </div>
+    <div style="padding:20px;">
+      <input type="hidden" id="edit-id">
+      <!-- Date / Shift / Tech -->
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
+        <div><label style="font-size:12px;font-weight:600;color:#555;">📅 Date</label><br><input type="date" id="edit-date" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px;margin-top:4px;"></div>
+        <div><label style="font-size:12px;font-weight:600;color:#555;">🔄 Shift</label><br>
+          <select id="edit-shift" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px;margin-top:4px;">
+            <option value="morning">🌅 Morning</option>
+            <option value="evening">🌆 Evening</option>
+            <option value="night">🌙 Night</option>
+          </select>
+        </div>
+        <div><label style="font-size:12px;font-weight:600;color:#555;">👤 Technician</label><br><input type="text" id="edit-tech" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px;margin-top:4px;"></div>
+      </div>
+
+      <!-- X-Ray -->
+      <div style="background:#f0f4ff;border-radius:8px;padding:12px;margin-bottom:12px;">
+        <div style="font-weight:700;color:#0f3460;margin-bottom:8px;">🩻 X-Ray</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+          <div><label style="font-size:11px;color:#555;">OPD</label><br><input type="number" id="edit-xr-opd" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">A&E</label><br><input type="number" id="edit-xr-ae" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">IPD</label><br><input type="number" id="edit-xr-ipd" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#e67e22;font-weight:600;">CE Studies</label><br><input type="number" id="edit-xr-ce" min="0" style="width:100%;padding:5px;border:1.5px solid #e67e22;border-radius:5px;margin-top:2px;background:#fff8f0;"></div>
+          <div><label style="font-size:11px;color:#1a7a45;font-weight:600;">Health Card</label><br><input type="number" id="edit-xr-hc" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">Film 8×10</label><br><input type="number" id="edit-xr-film8x10" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">Film 10×12</label><br><input type="number" id="edit-xr-film" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+        </div>
+      </div>
+
+      <!-- CT Scan -->
+      <div style="background:#f0fff4;border-radius:8px;padding:12px;margin-bottom:12px;">
+        <div style="font-weight:700;color:#1a7a45;margin-bottom:8px;">🔬 CT Scan</div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;">
+          <div><label style="font-size:11px;color:#555;">OPD</label><br><input type="number" id="edit-ct-opd" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">A&E</label><br><input type="number" id="edit-ct-ae" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">IPD</label><br><input type="number" id="edit-ct-ipd" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#1a7a45;font-weight:600;">Health Card</label><br><input type="number" id="edit-ct-hc" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">Film 14×17</label><br><input type="number" id="edit-ct-film" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+        </div>
+      </div>
+
+      <!-- MRI -->
+      <div style="background:#fff8f0;border-radius:8px;padding:12px;margin-bottom:12px;">
+        <div style="font-weight:700;color:#e67e22;margin-bottom:8px;">🧲 MRI</div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;">
+          <div><label style="font-size:11px;color:#555;">OPD</label><br><input type="number" id="edit-mri-opd" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">A&E</label><br><input type="number" id="edit-mri-ae" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">IPD</label><br><input type="number" id="edit-mri-ipd" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#1a7a45;font-weight:600;">Health Card</label><br><input type="number" id="edit-mri-hc" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">Film 14×17</label><br><input type="number" id="edit-mri-film" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+        </div>
+      </div>
+
+      <!-- Ultrasound -->
+      <div style="background:#f5f0ff;border-radius:8px;padding:12px;margin-bottom:20px;">
+        <div style="font-weight:700;color:#6c3483;margin-bottom:8px;">📡 Ultrasound</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+          <div><label style="font-size:11px;color:#555;">OPD</label><br><input type="number" id="edit-us-opd" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">A&E</label><br><input type="number" id="edit-us-ae" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#555;">IPD</label><br><input type="number" id="edit-us-ipd" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+          <div><label style="font-size:11px;color:#1a7a45;font-weight:600;">Health Card</label><br><input type="number" id="edit-us-hc" min="0" style="width:100%;padding:5px;border:1px solid #ccc;border-radius:5px;margin-top:2px;"></div>
+        </div>
+      </div>
+
+      <!-- Buttons -->
+      <div style="display:flex;gap:12px;justify-content:flex-end;">
+        <button onclick="closeEditModal()" style="padding:9px 24px;border:1px solid #ccc;background:#fff;border-radius:7px;cursor:pointer;font-size:13px;">❌ Cancel</button>
+        <button onclick="saveEdit()" style="padding:9px 24px;background:#0f3460;color:#fff;border:none;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;">💾 Save Changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
